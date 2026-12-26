@@ -321,6 +321,7 @@
       <div class="text-xs font-bold uppercase tracking-wider text-butter-ink">Đến giờ nhắc nhở!</div>
       <h3 id="alarmTitle" class="text-xl font-bold text-ink mt-1.5"></h3>
       <p id="alarmMeta" class="text-sm text-muted mt-1"></p>
+      <div id="alarmCountdown" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-roseSoft text-roseSoft-ink text-xs font-semibold">Đang reo... 02:00</div>
       <div class="flex flex-col gap-2 mt-5">
         <button id="alarmDoneBtn" class="w-full py-2.5 rounded-2xl bg-ink text-white text-sm font-semibold hover:bg-zinc-800 transition">Hoàn thành</button>
         <button id="alarmSnoozeBtn" class="w-full py-2.5 rounded-2xl bg-butter text-butter-ink text-sm font-semibold hover:brightness-95 transition">Báo lại sau 5 phút</button>
@@ -508,6 +509,10 @@
     let firedAlarms = {};
     let activeAlarm = null;
     let audioCtx = null;
+    let alarmRingInterval = null;
+    let alarmTickInterval = null;
+    let alarmAutoRepeatTimer = null;
+    let alarmRemainingSec = 0;
 
     function loadFiredAlarms() {
       try {
@@ -562,20 +567,75 @@
         : 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500';
     }
 
+    function formatMMSS(sec) {
+      const m = String(Math.floor(Math.max(0, sec) / 60)).padStart(2, '0');
+      const s = String(Math.max(0, sec) % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function stopAlarmLoop(cancelRepeat = false) {
+      if (alarmRingInterval) { clearInterval(alarmRingInterval); alarmRingInterval = null; }
+      if (alarmTickInterval) { clearInterval(alarmTickInterval); alarmTickInterval = null; }
+      if (cancelRepeat && alarmAutoRepeatTimer) { clearTimeout(alarmAutoRepeatTimer); alarmAutoRepeatTimer = null; }
+      try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    }
+
+    function scheduleRepeat5Min(item, kind) {
+      if (alarmAutoRepeatTimer) { clearTimeout(alarmAutoRepeatTimer); alarmAutoRepeatTimer = null; }
+      alarmAutoRepeatTimer = setTimeout(() => {
+        // Skip repeat if reminder was completed or deleted
+        if (kind === 'reminder') {
+          const latest = state.reminders.find(x => x.id === item.id);
+          if (!latest || latest.done) return;
+          triggerAlarm(latest, 'reminder');
+        } else {
+          const latest = state.events.find(x => x.id === item.id);
+          if (!latest) return;
+          triggerAlarm(latest, 'event');
+        }
+      }, 5 * 60 * 1000);
+    }
+
     function triggerAlarm(item, kind) {
-      activeAlarm = { id: item.id, kind };
+      stopAlarmLoop(false);
+      activeAlarm = { id: item.id, kind, item: { ...item } };
       document.getElementById('alarmTitle').textContent = item.title;
       document.getElementById('alarmMeta').textContent = kind === 'reminder'
         ? `${item.time} · ${formatVNDate(item.dueDate || getTodayISO())}`
         : `${item.startTime} · ${item.location || 'Hôm nay'}`;
+
+      alarmRemainingSec = 120; // 2 minutes continuous ringing
+      const cdEl = document.getElementById('alarmCountdown');
+      if (cdEl) cdEl.textContent = `Đang reo... ${formatMMSS(alarmRemainingSec)}`;
 
       const modal = document.getElementById('alarmModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       lucide.createIcons();
 
+      // Ring immediately then repeat every 2.5s
       playChime();
-      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) {}
+      try { if (navigator.vibrate) navigator.vibrate([250, 150, 250]); } catch (e) {}
+      alarmRingInterval = setInterval(() => {
+        playChime();
+        try { if (navigator.vibrate) navigator.vibrate([250, 150, 250]); } catch (e) {}
+      }, 2500);
+
+      // Countdown every second for 2 minutes; if unanswered, auto-repeat in 5 minutes
+      alarmTickInterval = setInterval(() => {
+        alarmRemainingSec -= 1;
+        if (cdEl) cdEl.textContent = `Đang reo... ${formatMMSS(alarmRemainingSec)}`;
+        if (alarmRemainingSec <= 0) {
+          const saved = activeAlarm;
+          stopAlarmLoop(false);
+          closeModal('alarmModal');
+          activeAlarm = null;
+          if (saved) {
+            scheduleRepeat5Min(saved.item, saved.kind);
+            showToast('Chưa phản hồi — sẽ báo lại sau 5 phút', 'info');
+          }
+        }
+      }, 1000);
 
       try {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -2413,6 +2473,7 @@
     });
 
     document.getElementById('alarmDoneBtn').addEventListener('click', () => {
+      stopAlarmLoop(true);
       if (activeAlarm && activeAlarm.kind === 'reminder') {
         const r = state.reminders.find(x => x.id === activeAlarm.id);
         if (r) {
@@ -2427,23 +2488,27 @@
     });
 
     document.getElementById('alarmSnoozeBtn').addEventListener('click', () => {
-      if (activeAlarm && activeAlarm.kind === 'reminder') {
-        const r = state.reminders.find(x => x.id === activeAlarm.id);
-        if (r) {
-          const d = new Date(Date.now() + 5 * 60 * 1000);
-          r.time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-          saveState();
-          render();
-          showToast(`Sẽ nhắc lại lúc ${r.time}`, 'info');
+      stopAlarmLoop(true);
+      if (activeAlarm) {
+        const saved = activeAlarm;
+        if (saved.kind === 'reminder') {
+          const r = state.reminders.find(x => x.id === saved.id);
+          if (r) {
+            const d = new Date(Date.now() + 5 * 60 * 1000);
+            r.time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            saveState();
+            render();
+          }
         }
-      } else {
-        showToast('Đã tạm hoãn thông báo 5 phút', 'info');
+        scheduleRepeat5Min(saved.item, saved.kind);
+        showToast('Sẽ báo lại sau 5 phút', 'info');
       }
       activeAlarm = null;
       closeModal('alarmModal');
     });
 
     document.getElementById('alarmDismissBtn').addEventListener('click', () => {
+      stopAlarmLoop(true);
       activeAlarm = null;
       closeModal('alarmModal');
     });
