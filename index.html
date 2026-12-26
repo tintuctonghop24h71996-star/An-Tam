@@ -281,6 +281,19 @@
     </div>
   </div>
 
+  <!-- Edit Event / Reminder Modal -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl fade-in max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="editModalTitle" class="text-lg font-bold">Sửa lịch hẹn</h3>
+        <button id="closeEditModalBtn" class="w-8 h-8 rounded-full hover:bg-zinc-100 flex items-center justify-center text-muted">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="editForm" class="space-y-3.5"></form>
+    </div>
+  </div>
+
   <!-- Search Modal -->
   <div id="searchModal" class="fixed inset-0 z-50 hidden items-start justify-center bg-black/40 backdrop-blur-xs p-4 pt-16">
     <div class="bg-white rounded-3xl w-full max-w-lg p-5 shadow-2xl fade-in">
@@ -299,7 +312,7 @@
   <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
-    const STORAGE_KEY = 'antam_smart_life_v2';
+    const STORAGE_KEY = 'antam_smart_life_v3_clean';
     const AVATAR_COLORS = ['#5B3FD9', '#0284C7', '#059669', '#D97706', '#E11D48', '#18181B'];
 
     function formatVND(amount) {
@@ -324,61 +337,28 @@
     }
 
     function getDefaultState() {
-      const today = getTodayISO();
-      const dayPlus3 = getOffsetISO(3);
-      const dayPlus5 = getOffsetISO(5);
-      const dayPlus12 = getOffsetISO(12);
-      const dayPlus24 = getOffsetISO(24);
       return {
-        userName: 'Minh',
+        userName: 'Bạn',
         userEmail: '',
         avatarColor: '#5B3FD9',
         avatarDataUrl: '',
         isLoggedIn: false,
         authMode: 'login',
-        monthlyBudget: 12000000,
+        monthlyBudget: 0,
         activeTab: 'home',
         timelineDay: 'today',
+        isEditingTimeline: false,
         reminderFilter: 'all',
-        addType: 'reminder',
-        events: [
-          { id: 'ev1', day: 'today', startTime: '07:30', endTime: '08:00', title: 'Đưa bé Na đi học', members: 'Minh, Bé Na', location: 'Trường Tiểu học Lê Lợi', color: '#6B4EFF', initial: 'N' },
-          { id: 'ev2', day: 'today', startTime: '12:30', endTime: '13:15', title: 'Uống thuốc & nghỉ trưa', members: 'Minh', location: 'Tại nhà', color: '#D97706', initial: 'T' },
-          { id: 'ev3', day: 'today', startTime: '19:30', endTime: '21:00', title: 'Tối xem phim cùng gia đình', members: 'Minh, Lan, Bé Na', location: 'Phòng khách', color: '#0284C7', initial: 'G' },
-          { id: 'ev4', day: 'tomorrow', startTime: '09:00', endTime: '10:00', title: 'Khám nha khoa định kỳ', members: 'Bé Na, Lan', location: 'Nha khoa Tâm Đức', color: '#E11D48', initial: 'K' },
-          { id: 'ev5', day: 'tomorrow', startTime: '17:00', endTime: '18:00', title: 'Tập đá bóng chiều', members: 'Minh, Khôi', location: 'Sân bóng Công viên', color: '#059669', initial: 'B' }
-        ],
-        reminders: [
-          { id: 'rm1', title: 'Uống Vitamin D3 sau bữa sáng', category: 'medicine', time: '08:00', repeat: 'Hằng ngày', done: true, dueDate: today },
-          { id: 'rm2', title: 'Uống thuốc huyết áp buổi tối', category: 'medicine', time: '20:00', repeat: 'Hằng ngày', done: false, dueDate: today },
-          { id: 'rm3', title: 'Đóng tiền điện EVN tháng này', category: 'bill', time: '18:00', repeat: 'Hằng tháng', amount: 845000, done: false, dueDate: dayPlus3 },
-          { id: 'rm4', title: 'Đóng tiền nước sinh hoạt', category: 'bill', time: '18:00', repeat: 'Hằng tháng', amount: 215000, done: false, dueDate: dayPlus5 },
-          { id: 'rm5', title: 'Gia hạn Internet & truyền hình', category: 'bill', time: '12:00', repeat: 'Hằng tháng', amount: 250000, done: false, dueDate: dayPlus12 },
-          { id: 'rm6', title: 'Mua quà tặng sinh nhật mẹ', category: 'event', time: '16:00', repeat: '1 lần', done: false, dueDate: dayPlus3 }
-        ],
-        specialDays: [
-          { id: 'sd1', title: 'Sinh nhật Mẹ', type: 'birthday', date: dayPlus5, note: 'Mua bánh kem ít ngọt & hoa lan' },
-          { id: 'sd2', title: 'Kỷ niệm ngày cưới', type: 'anniversary', date: dayPlus12, note: 'Đặt bàn ăn tối lúc 19:00' },
-          { id: 'sd3', title: 'Sinh nhật Bé Na', type: 'birthday', date: dayPlus24, note: 'Tổ chức nhỏ cùng ông bà' }
-        ],
-        expenses: [
-          { id: 'ex1', title: 'Đi chợ & thực phẩm tuần', category: 'Ăn uống', amount: 1450000, date: today },
-          { id: 'ex2', title: 'Tiền điện dự kiến (EVN)', category: 'Hóa đơn', amount: 845000, date: today },
-          { id: 'ex3', title: 'Học phí & xe đưa đón', category: 'Gia đình', amount: 2600000, date: getOffsetISO(-2) },
-          { id: 'ex4', title: 'Mua thuốc & vitamin', category: 'Sức khỏe', amount: 420000, date: getOffsetISO(-3) },
-          { id: 'ex5', title: 'Đổ xăng & gửi xe', category: 'Đi lại', amount: 310000, date: getOffsetISO(-4) },
-          { id: 'ex6', title: 'Ăn tối cuối tuần cùng nhà', category: 'Ăn uống', amount: 680000, date: getOffsetISO(-5) }
-        ],
-        chores: [
-          { id: 'ch1', title: 'Giặt & phơi quần áo', assignee: 'Lan', due: 'Hôm nay', done: true },
-          { id: 'ch2', title: 'Dọn dẹp phòng khách', assignee: 'Minh', due: 'Tối nay', done: false },
-          { id: 'ch3', title: 'Tưới cây ngoài ban công', assignee: 'Bé Na', due: '17:30', done: false },
-          { id: 'ch4', title: 'Kiểm tra & thay lõi lọc nước', assignee: 'Cả nhà', due: 'Cuối tuần', done: false }
-        ],
+        addType: 'event',
+        events: [],
+        reminders: [],
+        specialDays: [],
+        expenses: [],
+        chores: [],
         aiMessages: [
           {
             role: 'ai',
-            text: 'Chào Minh! Bạn có thể nhập hoặc bấm mic nói tự nhiên bằng tiếng Việt như hỏi việc hôm nay, kiểm tra chi tiêu, lên kế hoạch cuối tuần hay nhờ mình đặt nhắc nhở — mình sẽ đề xuất hành động để bạn xác nhận trước khi lưu.'
+            text: 'Xin chào! Ứng dụng đang trống dữ liệu — bạn có thể bấm nút + Mới hoặc nói tự nhiên vào micro (ví dụ: "Nhắc tôi gọi điện cho mẹ vào tối mai", "Mua sữa 85k") để mình đề xuất và lưu giúp bạn.'
           }
         ]
       };
@@ -390,6 +370,7 @@
     let aiRecognition = null;
     let isListening = false;
     let isAIListening = false;
+    let editingTarget = null; // { type: 'event' | 'reminder', id: string }
 
     function loadState() {
       try {
@@ -467,8 +448,12 @@
       document.getElementById('statEvents').textContent = todayEvents;
       document.getElementById('statReminders').textContent = pendingReminders;
       document.getElementById('statExpenses').textContent = formatShortVND(totalExpense);
-      const pct = Math.min(100, Math.round((totalExpense / state.monthlyBudget) * 100));
-      document.getElementById('statExpensesSub').textContent = `${pct}% ngân sách (${formatShortVND(state.monthlyBudget)})`;
+      if (state.monthlyBudget > 0) {
+        const pct = Math.min(100, Math.round((totalExpense / state.monthlyBudget) * 100));
+        document.getElementById('statExpensesSub').textContent = `${pct}% ngân sách (${formatShortVND(state.monthlyBudget)})`;
+      } else {
+        document.getElementById('statExpensesSub').textContent = totalExpense > 0 ? 'Chưa đặt ngân sách' : 'Chưa có chi tiêu';
+      }
 
       const upcomingSD = state.specialDays
         .map(s => ({ ...s, diff: daysUntil(s.date) }))
@@ -476,6 +461,8 @@
         .sort((a, b) => a.diff - b.diff)[0];
       if (upcomingSD) {
         document.getElementById('statEventsSub').textContent = `${upcomingSD.title} (còn ${upcomingSD.diff} ngày)`;
+      } else {
+        document.getElementById('statEventsSub').textContent = 'Lịch hẹn & kỷ niệm';
       }
     }
 
@@ -737,9 +724,14 @@
                 <button data-day="today" class="day-tab text-base font-bold pb-1 border-b-2 transition ${state.timelineDay === 'today' ? 'text-ink border-ink' : 'text-zinc-400 border-transparent hover:text-zinc-600'}">Hôm nay</button>
                 <button data-day="tomorrow" class="day-tab text-base font-bold pb-1 border-b-2 transition ${state.timelineDay === 'tomorrow' ? 'text-ink border-ink' : 'text-zinc-400 border-transparent hover:text-zinc-600'}">Ngày mai</button>
               </div>
-              <button id="inlineAddEventBtn" class="px-3.5 py-1.5 rounded-full bg-surface text-ink text-xs font-semibold hover:bg-zinc-200/70 transition flex items-center gap-1">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Mới
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="toggleEditTimelineBtn" class="px-3 py-1.5 rounded-full text-xs font-semibold transition flex items-center gap-1 ${state.isEditingTimeline ? 'bg-lavender-ink text-white shadow-xs' : 'bg-surface text-zinc-700 hover:bg-zinc-200/70'}">
+                  <i data-lucide="${state.isEditingTimeline ? 'check' : 'pencil'}" class="w-3.5 h-3.5"></i> ${state.isEditingTimeline ? 'Xong' : 'Sửa'}
+                </button>
+                <button id="inlineAddEventBtn" class="px-3.5 py-1.5 rounded-full bg-surface text-ink text-xs font-semibold hover:bg-zinc-200/70 transition flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Mới
+                </button>
+              </div>
             </div>
 
             ${filteredEvents.length === 0 ? `
@@ -758,7 +750,7 @@
                       <div class="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center z-10 shadow-sm" style="background:${ev.color || '#6B4EFF'}">${ev.initial || 'S'}</div>
                       <div class="timeline-line"></div>
                     </div>
-                    <div class="flex-1 bg-surface/70 hover:bg-surface rounded-2xl p-3.5 transition -mt-1 flex items-start justify-between gap-2">
+                    <div class="flex-1 bg-surface/70 hover:bg-surface rounded-2xl p-3.5 transition -mt-1 flex items-start justify-between gap-2 ${state.isEditingTimeline ? 'ring-1 ring-lavender-ink/30 bg-lavender/20' : ''}">
                       <div class="min-w-0">
                         <div class="font-semibold text-sm sm:text-base text-ink">${ev.title}</div>
                         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted mt-1">
@@ -766,9 +758,14 @@
                           <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i> ${ev.location}</span>
                         </div>
                       </div>
-                      <button data-del-event="${ev.id}" class="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition shrink-0" title="Xóa">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                      </button>
+                      <div class="flex items-center gap-1 shrink-0 ${state.isEditingTimeline ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition">
+                        <button data-edit-event="${ev.id}" class="p-1.5 rounded-lg bg-white/80 hover:bg-lavender text-lavender-ink transition" title="Sửa lịch">
+                          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button data-del-event="${ev.id}" class="p-1.5 rounded-lg bg-white/80 hover:bg-rose-50 text-zinc-500 hover:text-rose-600 transition" title="Xóa lịch">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 `).join('')}
@@ -796,6 +793,9 @@
                         ${r.category === 'bill' ? '<span class="px-1.5 py-0.5 rounded-md bg-skysoft text-skysoft-ink text-[10px] font-semibold">Hóa đơn</span>' : ''}
                       </div>
                     </div>
+                    <button type="button" data-edit-reminder="${r.id}" class="p-1.5 rounded-lg text-zinc-400 hover:text-lavender-ink hover:bg-white transition shrink-0" title="Sửa nhắc nhở">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
                   </label>
                 `).join('')}
               </div>
@@ -808,7 +808,7 @@
                 </h2>
               </div>
               <div class="space-y-2.5">
-                ${nextSpecial.map(s => `
+                ${nextSpecial.length === 0 ? `<p class="text-xs text-muted py-2">Chưa có sinh nhật hay kỷ niệm nào. Thêm trong mục Nhắc nhở.</p>` : nextSpecial.map(s => `
                   <div class="p-3 rounded-2xl bg-roseSoft/55 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                       <div class="text-xs sm:text-sm font-semibold text-ink truncate">${s.title}</div>
@@ -873,9 +873,14 @@
                       ${r.amount ? `<span class="font-semibold text-skysoft-ink">${formatVND(r.amount)}</span>` : ''}
                     </div>
                   </div>
-                  <button data-del-reminder="${r.id}" class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-edit-reminder="${r.id}" class="p-1.5 rounded-lg text-zinc-400 hover:text-lavender-ink hover:bg-lavender/50 transition" title="Sửa">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    <button data-del-reminder="${r.id}" class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Xóa">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
                 </div>
               `).join('')}
               ${list.length === 0 ? `<p class="text-center text-sm text-muted py-8">Không có mục nhắc nhở nào trong nhóm này.</p>` : ''}
@@ -889,7 +894,7 @@
               </h2>
             </div>
             <div class="space-y-3 mb-4">
-              ${state.specialDays
+              ${state.specialDays.length === 0 ? `<p class="text-xs text-muted py-3 text-center">Chưa có ngày đặc biệt nào. Hãy thêm ở bên dưới.</p>` : state.specialDays
                 .map(s => ({ ...s, diff: daysUntil(s.date) }))
                 .sort((a, b) => a.diff - b.diff)
                 .map(s => `
@@ -929,8 +934,9 @@
 
     function renderExpensesView() {
       const total = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const hasBudget = state.monthlyBudget > 0;
       const remaining = state.monthlyBudget - total;
-      const pct = Math.min(100, Math.round((total / state.monthlyBudget) * 100));
+      const pct = hasBudget ? Math.min(100, Math.round((total / state.monthlyBudget) * 100)) : 0;
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -939,7 +945,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                   <h2 class="text-lg font-bold">Chi tiêu tháng này</h2>
-                  <p class="text-xs text-muted">Ngân sách gia đình: ${formatVND(state.monthlyBudget)}</p>
+                  <p class="text-xs text-muted">${hasBudget ? `Ngân sách gia đình: ${formatVND(state.monthlyBudget)}` : 'Chưa đặt ngân sách tháng (cài đặt trong mục Tài khoản)'}</p>
                 </div>
                 <button data-open-add="expense" class="px-3.5 py-1.5 rounded-full bg-ink text-white text-xs font-semibold hover:bg-zinc-800 transition flex items-center gap-1">
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i> Ghi chi tiêu
@@ -947,9 +953,11 @@
               </div>
               <div class="flex items-end justify-between gap-4 mt-2">
                 <div class="text-2xl sm:text-3xl font-bold text-ink">${formatVND(total)}</div>
-                <div class="text-xs sm:text-sm font-semibold ${remaining >= 0 ? 'text-mint-ink' : 'text-rose-600'}">
-                  ${remaining >= 0 ? `Còn lại ${formatVND(remaining)}` : `Vượt ${formatVND(Math.abs(remaining))}`}
-                </div>
+                ${hasBudget ? `
+                  <div class="text-xs sm:text-sm font-semibold ${remaining >= 0 ? 'text-mint-ink' : 'text-rose-600'}">
+                    ${remaining >= 0 ? `Còn lại ${formatVND(remaining)}` : `Vượt ${formatVND(Math.abs(remaining))}`}
+                  </div>
+                ` : ''}
               </div>
               <div class="w-full h-3 rounded-full bg-surface overflow-hidden mt-3">
                 <div class="h-full rounded-full transition-all duration-500 ${pct > 90 ? 'bg-rose-500' : pct > 70 ? 'bg-amber-500' : 'bg-skysoft-ink'}" style="width:${pct}%"></div>
@@ -959,7 +967,7 @@
             <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-zinc-200/60">
               <h3 class="text-base font-bold mb-3.5">Khoản chi gần đây</h3>
               <div class="space-y-2.5">
-                ${state.expenses.map(ex => `
+                ${state.expenses.length === 0 ? `<p class="text-sm text-muted text-center py-6">Chưa có khoản chi nào. Nhấn "+ Ghi chi tiêu" để bắt đầu.</p>` : state.expenses.map(ex => `
                   <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-surface/60 hover:bg-surface transition group">
                     <div class="min-w-0">
                       <div class="font-semibold text-sm text-ink truncate">${ex.title}</div>
@@ -997,6 +1005,11 @@
       });
       const labels = Object.keys(totals);
       const data = Object.values(totals);
+      const legendEl = document.getElementById('expenseLegend');
+      if (labels.length === 0) {
+        if (legendEl) legendEl.innerHTML = `<p class="text-center text-muted py-4">Chưa có dữ liệu để vẽ biểu đồ.</p>`;
+        return;
+      }
       const palette = ['#6B4EFF', '#0284C7', '#D97706', '#059669', '#E11D48', '#64748B'];
 
       expenseChartInstance = new Chart(ctx, {
@@ -1025,7 +1038,6 @@
         }
       });
 
-      const legendEl = document.getElementById('expenseLegend');
       if (legendEl) {
         const sum = data.reduce((a, b) => a + b, 0) || 1;
         legendEl.innerHTML = labels.map((l, i) => `
@@ -1055,7 +1067,7 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${state.chores.map(c => `
+            ${state.chores.length === 0 ? `<p class="sm:col-span-2 text-sm text-muted text-center py-8">Chưa có công việc gia đình nào. Nhấn "+ Giao việc mới" để thêm.</p>` : state.chores.map(c => `
               <div class="p-4 rounded-2xl border border-zinc-100 bg-surface/60 hover:bg-surface transition flex items-start justify-between gap-3">
                 <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
                   <input type="checkbox" data-toggle-chore="${c.id}" ${c.done ? 'checked' : ''} class="mt-0.5 w-5 h-5 rounded accent-mint-ink shrink-0" />
@@ -1259,17 +1271,22 @@
       // 2. Query: Monthly spending
       if (lower.includes('tiêu bao nhiêu') || lower.includes('đã tiêu') || lower.includes('chi tiêu') || (lower.includes('tháng này') && lower.includes('tiền'))) {
         const total = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-        const rem = state.monthlyBudget - total;
-        const pct = Math.round((total / state.monthlyBudget) * 100);
+        if (total === 0) {
+          return { role: 'ai', text: 'Tháng này bạn chưa ghi nhận khoản chi tiêu nào. Bạn có thể nói hoặc nhập ví dụ "Mua rau 65k" để mình lưu giúp nhé!' };
+        }
         const byCat = {};
         state.expenses.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount || 0); });
         const sorted = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-
-        let lines = [
-          `Tháng này bạn đã chi ${formatVND(total)} (${pct}% ngân sách ${formatVND(state.monthlyBudget)}).`,
-          rem >= 0 ? `Còn lại: ${formatVND(rem)}.` : `Đã vượt ngân sách: ${formatVND(Math.abs(rem))}.`,
-          '\nPhân bổ theo danh mục:'
-        ];
+        let lines = [];
+        if (state.monthlyBudget > 0) {
+          const rem = state.monthlyBudget - total;
+          const pct = Math.round((total / state.monthlyBudget) * 100);
+          lines.push(`Tháng này bạn đã chi ${formatVND(total)} (${pct}% ngân sách ${formatVND(state.monthlyBudget)}).`);
+          lines.push(rem >= 0 ? `Còn lại: ${formatVND(rem)}.` : `Đã vượt ngân sách: ${formatVND(Math.abs(rem))}.`);
+        } else {
+          lines.push(`Tháng này bạn đã chi tổng cộng ${formatVND(total)} (chưa đặt ngân sách tháng).`);
+        }
+        lines.push('\nPhân bổ theo danh mục:');
         sorted.forEach(([cat, val]) => lines.push(`• ${cat}: ${formatVND(val)}`));
         return { role: 'ai', text: lines.join('\n') };
       }
@@ -1603,6 +1620,107 @@
       m.classList.add('flex');
     }
 
+    function openEditEventModal(id) {
+      const ev = state.events.find(e => e.id === id);
+      if (!ev) return;
+      editingTarget = { type: 'event', id };
+      document.getElementById('editModalTitle').textContent = 'Sửa lịch hẹn';
+      document.getElementById('editForm').innerHTML = `
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Tên sự kiện</label>
+          <input name="title" required value="${ev.title.replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-lavender-ink/30" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Ngày</label>
+            <select name="day" class="w-full rounded-xl border border-zinc-200 px-2 py-2.5 text-sm bg-white">
+              <option value="today" ${ev.day === 'today' ? 'selected' : ''}>Hôm nay</option>
+              <option value="tomorrow" ${ev.day === 'tomorrow' ? 'selected' : ''}>Ngày mai</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Bắt đầu</label>
+            <input name="startTime" type="time" value="${ev.startTime || '08:00'}" class="w-full rounded-xl border border-zinc-200 px-2 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Kết thúc</label>
+            <input name="endTime" type="time" value="${ev.endTime || '09:00'}" class="w-full rounded-xl border border-zinc-200 px-2 py-2.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Thành viên</label>
+            <input name="members" value="${(ev.members || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Địa điểm</label>
+            <input name="location" value="${(ev.location || '').replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="cancelEditBtn" class="flex-1 py-2.5 rounded-2xl bg-zinc-100 text-zinc-700 text-sm font-medium hover:bg-zinc-200 transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-ink text-white text-sm font-semibold hover:bg-zinc-800 transition">Lưu thay đổi</button>
+        </div>
+      `;
+      document.getElementById('cancelEditBtn').addEventListener('click', () => closeModal('editModal'));
+      const m = document.getElementById('editModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function openEditReminderModal(id) {
+      const r = state.reminders.find(x => x.id === id);
+      if (!r) return;
+      editingTarget = { type: 'reminder', id };
+      document.getElementById('editModalTitle').textContent = 'Sửa lịch nhắc nhở';
+      document.getElementById('editForm').innerHTML = `
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Nội dung nhắc nhở</label>
+          <input name="title" required value="${r.title.replace(/"/g, '&quot;')}" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Nhóm</label>
+            <select name="category" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2.5 text-sm bg-white">
+              <option value="medicine" ${r.category === 'medicine' ? 'selected' : ''}>Uống thuốc</option>
+              <option value="bill" ${r.category === 'bill' ? 'selected' : ''}>Tiền điện / nước</option>
+              <option value="event" ${r.category === 'event' ? 'selected' : ''}>Việc khác</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Giờ nhắc</label>
+            <input name="time" type="time" value="${r.time || '20:00'}" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2.5 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Ngày hạn</label>
+            <input name="dueDate" type="date" value="${r.dueDate || getTodayISO()}" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Lặp lại</label>
+            <select name="repeat" class="w-full rounded-xl border border-zinc-200 px-2.5 py-2.5 text-sm bg-white">
+              <option value="Hằng ngày" ${r.repeat === 'Hằng ngày' ? 'selected' : ''}>Hằng ngày</option>
+              <option value="Hằng tháng" ${r.repeat === 'Hằng tháng' ? 'selected' : ''}>Hằng tháng</option>
+              <option value="1 lần" ${r.repeat === '1 lần' ? 'selected' : ''}>1 lần</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Số tiền (tùy chọn cho hóa đơn)</label>
+          <input name="amount" type="number" min="0" value="${r.amount || ''}" placeholder="VD: 850000" class="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="cancelEditBtn" class="flex-1 py-2.5 rounded-2xl bg-zinc-100 text-zinc-700 text-sm font-medium hover:bg-zinc-200 transition">Hủy</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-ink text-white text-sm font-semibold hover:bg-zinc-800 transition">Lưu thay đổi</button>
+        </div>
+      `;
+      document.getElementById('cancelEditBtn').addEventListener('click', () => closeModal('editModal'));
+      const m = document.getElementById('editModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
     function closeModal(id) {
       const m = document.getElementById(id);
       m.classList.add('hidden');
@@ -1655,6 +1773,29 @@
 
       const inlineAdd = document.getElementById('inlineAddEventBtn');
       if (inlineAdd) inlineAdd.addEventListener('click', () => openAddModal('event'));
+
+      const toggleEditBtn = document.getElementById('toggleEditTimelineBtn');
+      if (toggleEditBtn) {
+        toggleEditBtn.addEventListener('click', () => {
+          state.isEditingTimeline = !state.isEditingTimeline;
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-edit-event]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openEditEventModal(btn.dataset.editEvent);
+        });
+      });
+
+      document.querySelectorAll('[data-edit-reminder]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openEditReminderModal(btn.dataset.editReminder);
+        });
+      });
 
       document.querySelectorAll('[data-jump]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1872,6 +2013,43 @@
 
     document.getElementById('openAddModalBtn').addEventListener('click', () => openAddModal('reminder'));
     document.getElementById('closeAddModalBtn').addEventListener('click', () => closeModal('addModal'));
+    document.getElementById('closeEditModalBtn').addEventListener('click', () => closeModal('editModal'));
+
+    document.getElementById('editForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!editingTarget) return;
+      const fd = new FormData(e.target);
+      if (editingTarget.type === 'event') {
+        const ev = state.events.find(x => x.id === editingTarget.id);
+        if (ev) {
+          const title = String(fd.get('title') || '').trim();
+          ev.title = title;
+          ev.day = fd.get('day');
+          ev.startTime = fd.get('startTime');
+          ev.endTime = fd.get('endTime');
+          ev.members = String(fd.get('members') || state.userName).trim();
+          ev.location = String(fd.get('location') || 'Tại nhà').trim();
+          ev.initial = title ? title.charAt(0).toUpperCase() : 'S';
+          state.timelineDay = ev.day;
+        }
+        showToast('Đã cập nhật lịch hẹn');
+      } else if (editingTarget.type === 'reminder') {
+        const r = state.reminders.find(x => x.id === editingTarget.id);
+        if (r) {
+          r.title = String(fd.get('title') || '').trim();
+          r.category = fd.get('category');
+          r.time = fd.get('time');
+          r.dueDate = fd.get('dueDate');
+          r.repeat = fd.get('repeat');
+          r.amount = fd.get('amount') ? Number(fd.get('amount')) : null;
+        }
+        showToast('Đã cập nhật lịch nhắc nhở');
+      }
+      editingTarget = null;
+      saveState();
+      closeModal('editModal');
+      render();
+    });
 
     document.querySelectorAll('.add-type-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2054,7 +2232,7 @@
     });
 
     // Click backdrop to close modals
-    ['voiceModal', 'addModal', 'searchModal', 'accountModal'].forEach(id => {
+    ['voiceModal', 'addModal', 'editModal', 'searchModal', 'accountModal'].forEach(id => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) {
           if (id === 'voiceModal') stopVoice();
