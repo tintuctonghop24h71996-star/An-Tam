@@ -89,6 +89,10 @@
         <p id="dateSubtitle" class="text-xs sm:text-sm text-muted mt-0.5"></p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <button id="notifToggleBtn" class="w-10 h-10 rounded-full bg-white shadow-soft border border-zinc-200/70 flex items-center justify-center text-butter-ink hover:border-zinc-300 transition relative" title="Bật thông báo & âm thanh nhắc nhở">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span id="notifDot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+        </button>
         <button id="openSearchBtn" class="w-10 h-10 rounded-full bg-white shadow-soft border border-zinc-200/70 flex items-center justify-center text-zinc-600 hover:text-ink hover:border-zinc-300 transition" title="Tìm kiếm">
           <i data-lucide="search" class="w-4 h-4"></i>
         </button>
@@ -308,6 +312,23 @@
     </div>
   </div>
 
+  <!-- Reminder Alarm Modal -->
+  <div id="alarmModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl fade-in text-center">
+      <div class="w-16 h-16 rounded-full bg-butter text-butter-ink mx-auto flex items-center justify-center mb-3 animate-bounce">
+        <i data-lucide="bell-ring" class="w-8 h-8"></i>
+      </div>
+      <div class="text-xs font-bold uppercase tracking-wider text-butter-ink">Đến giờ nhắc nhở!</div>
+      <h3 id="alarmTitle" class="text-xl font-bold text-ink mt-1.5"></h3>
+      <p id="alarmMeta" class="text-sm text-muted mt-1"></p>
+      <div class="flex flex-col gap-2 mt-5">
+        <button id="alarmDoneBtn" class="w-full py-2.5 rounded-2xl bg-ink text-white text-sm font-semibold hover:bg-zinc-800 transition">Hoàn thành</button>
+        <button id="alarmSnoozeBtn" class="w-full py-2.5 rounded-2xl bg-butter text-butter-ink text-sm font-semibold hover:brightness-95 transition">Báo lại sau 5 phút</button>
+        <button id="alarmDismissBtn" class="w-full py-2 rounded-2xl text-xs font-medium text-muted hover:bg-zinc-100 transition">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
@@ -327,7 +348,10 @@
 
     function getTodayISO() {
       const d = new Date();
-      return d.toISOString().slice(0, 10);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
     function getOffsetISO(days) {
@@ -479,6 +503,136 @@
           ? 'mobile-nav-btn flex flex-col items-center py-1.5 rounded-xl text-[10px] font-semibold transition text-lavender-ink bg-lavender/60'
           : 'mobile-nav-btn flex flex-col items-center py-1.5 rounded-xl text-[10px] font-medium transition text-zinc-500';
       });
+    }
+
+    let firedAlarms = {};
+    let activeAlarm = null;
+    let audioCtx = null;
+
+    function loadFiredAlarms() {
+      try {
+        const raw = localStorage.getItem('antam_fired_alarms_v1');
+        if (raw) firedAlarms = JSON.parse(raw);
+      } catch (e) {}
+    }
+
+    function saveFiredAlarms() {
+      try {
+        localStorage.setItem('antam_fired_alarms_v1', JSON.stringify(firedAlarms));
+      } catch (e) {}
+    }
+
+    function unlockAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playChime() {
+      try {
+        unlockAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const notes = [587.33, 880, 1174.66]; // D5, A5, D6 pleasant chime
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.001, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.2, now + i * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.55);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.6);
+        });
+      } catch (e) {}
+    }
+
+    function updateNotifDot() {
+      const dot = document.getElementById('notifDot');
+      if (!dot) return;
+      const granted = (typeof Notification !== 'undefined' && Notification.permission === 'granted');
+      dot.className = granted
+        ? 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500'
+        : 'absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500';
+    }
+
+    function triggerAlarm(item, kind) {
+      activeAlarm = { id: item.id, kind };
+      document.getElementById('alarmTitle').textContent = item.title;
+      document.getElementById('alarmMeta').textContent = kind === 'reminder'
+        ? `${item.time} · ${formatVNDate(item.dueDate || getTodayISO())}`
+        : `${item.startTime} · ${item.location || 'Hôm nay'}`;
+
+      const modal = document.getElementById('alarmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+
+      playChime();
+      try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]); } catch (e) {}
+
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          new Notification('An Tâm — Đến giờ nhắc nhở!', {
+            body: item.title + (item.time ? ` (${item.time})` : '')
+          });
+        }
+      } catch (e) {}
+    }
+
+    function getLocalDateISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function checkDueAlarms() {
+      const now = new Date();
+      const todayISO = getLocalDateISO();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const curTime = `${hh}:${mm}`;
+
+      // Check reminders
+      for (const r of state.reminders) {
+        if (r.done || !r.time) continue;
+        const due = r.dueDate || todayISO;
+        const isDueDay =
+          r.repeat === 'Hằng ngày' ||
+          due === todayISO ||
+          (r.repeat === 'Hằng tháng' && due.slice(8, 10) === todayISO.slice(8, 10));
+        if (isDueDay && r.time === curTime) {
+          const key = `rm_${r.id}_${todayISO}_${curTime}`;
+          if (!firedAlarms[key]) {
+            firedAlarms[key] = true;
+            saveFiredAlarms();
+            triggerAlarm(r, 'reminder');
+            return;
+          }
+        }
+      }
+
+      // Check today's events
+      for (const ev of state.events) {
+        if (ev.day !== 'today' || !ev.startTime) continue;
+        if (ev.startTime === curTime) {
+          const key = `ev_${ev.id}_${todayISO}_${curTime}`;
+          if (!firedAlarms[key]) {
+            firedAlarms[key] = true;
+            saveFiredAlarms();
+            triggerAlarm(ev, 'event');
+            return;
+          }
+        }
+      }
     }
 
     function render() {
@@ -2241,7 +2395,68 @@
       });
     });
 
+    document.getElementById('notifToggleBtn').addEventListener('click', async () => {
+      unlockAudio();
+      playChime();
+      if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+        try {
+          const perm = await Notification.requestPermission();
+          updateNotifDot();
+          if (perm === 'granted') showToast('Đã bật thông báo & chuông nhắc nhở!');
+          else showToast('Đã bật chuông trong app (trình duyệt chưa cấp quyền thông báo nền)', 'info');
+        } catch (e) {
+          showToast('Đã bật chuông nhắc nhở trong app!');
+        }
+      } else {
+        showToast('Thông báo & chuông nhắc nhở đã sẵn sàng!');
+      }
+    });
+
+    document.getElementById('alarmDoneBtn').addEventListener('click', () => {
+      if (activeAlarm && activeAlarm.kind === 'reminder') {
+        const r = state.reminders.find(x => x.id === activeAlarm.id);
+        if (r) {
+          r.done = true;
+          saveState();
+          render();
+          showToast('Đã hoàn thành nhắc nhở!');
+        }
+      }
+      activeAlarm = null;
+      closeModal('alarmModal');
+    });
+
+    document.getElementById('alarmSnoozeBtn').addEventListener('click', () => {
+      if (activeAlarm && activeAlarm.kind === 'reminder') {
+        const r = state.reminders.find(x => x.id === activeAlarm.id);
+        if (r) {
+          const d = new Date(Date.now() + 5 * 60 * 1000);
+          r.time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+          saveState();
+          render();
+          showToast(`Sẽ nhắc lại lúc ${r.time}`, 'info');
+        }
+      } else {
+        showToast('Đã tạm hoãn thông báo 5 phút', 'info');
+      }
+      activeAlarm = null;
+      closeModal('alarmModal');
+    });
+
+    document.getElementById('alarmDismissBtn').addEventListener('click', () => {
+      activeAlarm = null;
+      closeModal('alarmModal');
+    });
+
+    // Unlock audio on first user tap (required on iOS Safari)
+    document.body.addEventListener('touchstart', unlockAudio, { once: true });
+    document.body.addEventListener('click', unlockAudio, { once: true });
+
+    loadFiredAlarms();
+    updateNotifDot();
     render();
+    setInterval(checkDueAlarms, 10000);
+    setTimeout(checkDueAlarms, 2000);
   </script>
 </body>
 </html>
